@@ -1,4 +1,4 @@
-# Baseus BP1 Ultra — Android
+# Baseus BP1 Ultra - Android
 
 A small, offline Android app for the **Baseus Bass BP1 Ultra** earbuds. Connect,
 read the charge, switch noise control, and change the settings the earbuds already
