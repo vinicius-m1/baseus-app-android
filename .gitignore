@@ -1,0 +1,32 @@
+# Build artifacts
+.buildozer/
+bin/
+dist/
+buildenv/
+*.apk
+*.aab
+
+# Native build state
+.gradle/
+local.properties
+android/debug.keystore          # keep signing keys out of the repo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Logs
+*.log
+files/                          # the app's own directory on a device
+
+# Device-side debug markers (see README "Diagnostics")
+debug
+probe-sweep
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp

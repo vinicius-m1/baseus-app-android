@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>Baseus</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #191d24;
+    --card-2: #212732;
+    --line: #2a323f;
+    --text: #e8ecf3;
+    --dim: #8b95a5;
+    --accent: #4da3ff;
+    --on: #2f7d32;
+    --off: #3a4250;
+    --warn: #d98324;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.45 -apple-system, Roboto, "Segoe UI", system-ui, sans-serif;
+    overscroll-behavior: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+             env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .app { max-width: 520px; margin: 0 auto; padding: 20px 18px 40px; }
+
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  h1 { font-size: 19px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+  #status { font-size: 12.5px; color: var(--dim); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex: none; }
+  .dot.live { background: #46b04c; }
+  .dot.dead { background: #c0392b; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 16px; margin-top: 16px;
+  }
+  .label {
+    font-size: 11.5px; text-transform: uppercase; letter-spacing: .9px;
+    color: var(--dim); margin: 0 0 12px;
+  }
+
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  button {
+    font: inherit; color: var(--text); background: var(--card-2);
+    border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px 6px; cursor: pointer; text-align: center;
+    user-select: none; touch-action: manipulation;
+    transition: background .12s, border-color .12s, transform .06s;
+  }
+  button:active { transform: scale(.97); }
+  button[aria-pressed="true"] {
+    background: #16324d; border-color: var(--accent); color: #dcecff;
+  }
+  button .k { display: block; font-weight: 600; font-size: 15px; }
+  button .s { display: block; font-size: 11px; color: var(--dim); margin-top: 3px; }
+  button[disabled] { opacity: .45; }
+
+  .strength {
+    margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line);
+  }
+  .strength[hidden] { display: none; }
+  .strength .grid5 button { padding: 12px 4px; }
+
+  .batt { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
+  .batt .v { font-size: 26px; font-weight: 650; letter-spacing: .5px; }
+  .batt .n { font-size: 11.5px; color: var(--dim); margin-top: 2px; }
+  .batt .low { color: var(--warn); }
+  button.toggle {
+    padding: 9px 16px; font-size: 13px; border-radius: 9px; min-width: 64px;
+  }
+  button.toggle[aria-pressed="true"] {
+    background: #16324d; border-color: var(--accent); color: #dcecff;
+  }
+  button.toggle.small { padding: 7px 12px; font-size: 12px; min-width: 0; }
+  .sep { border-top: 1px solid var(--line); margin: 12px 0; }
+  input[type="range"] {
+    width: 100%; margin-top: 6px; accent-color: var(--accent); height: 26px;
+  }
+  input[type="range"]:disabled { opacity: .4; }
+  .picker { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+  .picker .n { flex: 1; font-size: 13.5px; }
+  select {
+    font: inherit; font-size: 13px; color: var(--text); background: var(--card-2);
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; min-width: 118px;
+  }
+
+  #issue {
+    margin-top: 16px; padding: 13px 15px; border-radius: 12px;
+    background: #2a1d12; border: 1px solid #4a3320; color: #f0c9a0; font-size: 13px;
+  }
+  #issue[hidden] { display: none; }
+
+  .hint { color: var(--dim); font-size: 12.5px; margin: 10px 2px 0; }
+  .row { display: flex; justify-content: space-between; padding: 7px 0; font-size: 13.5px; }
+  .row .k { color: var(--dim); }
+  .row .v { font-variant-numeric: tabular-nums; }
+  /* A value the device only reports is dimmed to match its own label, so a column of
+     readouts is never mistaken for a column of settings.  Every card that carries one
+     says so in words underneath, because dimming alone is easy to miss. */
+  .card.readonly .v { color: var(--dim); }
+  .card.readonly { opacity: .97; }
+  .grid4 button { padding: 12px 4px; }
+  .grid4 button .k { font-size: 16px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1 id="device">Baseus</h1>
+    <div id="status"><span class="dot dead" id="dot"></span><span id="statusText">starting…</span></div>
+  </header>
+
+  <div id="issue" hidden></div>
+
+  <section class="card" id="controls" hidden>
+    <p class="label">Noise control</p>
+    <div class="grid3">
+      <button id="btn-off"   data-mode="off"           aria-pressed="false"><span class="k">Off</span><span class="s">Normal</span></button>
+      <button id="btn-anc"   data-mode="anc"           aria-pressed="false"><span class="k">ANC</span><span class="s">Cancellation</span></button>
+      <button id="btn-trans" data-mode="transparency"  aria-pressed="false"><span class="k">Listening</span><span class="s">Transparency</span></button>
+    </div>
+
+    <div class="strength" id="strength" hidden>
+      <p class="label" style="margin-bottom:10px">ANC strength</p>
+      <div class="grid5" id="levels"></div>
+    </div>
+  </section>
+
+  <section class="card" id="battery" hidden>
+    <p class="label">Battery</p>
+    <div class="batt">
+      <div><div class="v" id="bl">–</div><div class="n">Left bud</div></div>
+      <div><div class="v" id="br">–</div><div class="n">Right bud</div></div>
+      <div><div class="v" id="bc">–</div><div class="n">Case</div></div>
+    </div>
+  </section>
+
+  <section class="card" id="bass" hidden>
+    <p class="label">Bass boost</p>
+    <div class="grid4">
+      <button id="bass-off" data-bass="0" aria-pressed="false"><span class="k">Off</span></button>
+      <button id="bass-1" data-bass="1" aria-pressed="false"><span class="k">1</span></button>
+      <button id="bass-2" data-bass="2" aria-pressed="false"><span class="k">2</span></button>
+      <button id="bass-3" data-bass="3" aria-pressed="false"><span class="k">3</span></button>
+    </div>
+    <p class="hint">Currently <span id="bass-now">–</span></p>
+  </section>
+
+  <section class="card readonly" id="extras" hidden>
+    <p class="label">Sound</p>
+    <div class="row"><span class="k">Low latency</span><span class="v" id="x-game">–</span></div>
+    <div class="row"><span class="k">Spatial audio</span><span class="v" id="x-spatial">–</span></div>
+    <div class="row"><span class="k">Wind reduction</span><span class="v" id="x-wind">–</span></div>
+    <p class="hint">Read only — the buds report these. No command was found that changes
+      them, so they are shown rather than offered.</p>
+  </section>
+
+  <section class="card" id="limiter" hidden>
+    <p class="label">Volume limiter</p>
+    <div class="row">
+      <span class="k">Limit on</span>
+      <button class="toggle" id="vol-on" aria-pressed="false">Off</button>
+    </div>
+    <div class="row">
+      <span class="k">Ceiling</span>
+      <span class="v" id="vol-db">–</span>
+    </div>
+    <input type="range" id="vol-slider" min="75" max="100" step="1" value="80" disabled>
+  </section>
+
+  <section class="card" id="sleep" hidden>
+    <p class="label">Sleep mode</p>
+    <div class="row">
+      <span class="k">Sleep after idle</span>
+      <button class="toggle" id="sleep-on" aria-pressed="false">Off</button>
+    </div>
+    <div class="row">
+      <span class="k">Announce it</span>
+      <button class="toggle" id="sleep-sound" aria-pressed="false">–</button>
+    </div>
+  </section>
+
+  <section class="card" id="cycle" hidden>
+    <p class="label">Noise-control cycle</p>
+    <div class="row">
+      <span class="k">Side</span>
+      <span class="v">
+        <button class="toggle small" id="cyc-side" data-side="0">Left</button>
+      </span>
+    </div>
+    <div class="sep"></div>
+    <p class="hint" id="cyc-hint">Which modes the gesture cycles through, in order.</p>
+    <div class="grid3" style="margin-top:10px">
+      <button class="toggle" id="cyc-1" data-cycle="1">Normal</button>
+      <button class="toggle" id="cyc-2" data-cycle="2">Transparency</button>
+      <button class="toggle" id="cyc-3" data-cycle="3">ANC</button>
+    </div>
+  </section>
+
+  <section class="card" id="gestures" hidden>
+    <p class="label">Gestures</p>
+    <div class="row">
+      <span class="k">Side</span>
+      <span class="v">
+        <button class="toggle small" id="ges-side" data-side="0">Left</button>
+        <button class="toggle small" id="ges-side-r" data-side="1">Right</button>
+      </span>
+    </div>
+    <div class="sep"></div>
+    <div id="ges-rows"></div>
+    <p class="hint" id="ges-hint">
+      Write-only. Firmware 1.0.18 does not report its gesture table in a readable form,
+      so every picker starts on “not set”. Picking a function writes it — the buds acked
+      every gesture write during the probe — but what is already configured cannot be
+      shown, and a gesture changed here has no undo.
+    </p>
+  </section>
+
+  <section class="card readonly" id="link" hidden>
+    <p class="label">Connection</p>
+    <div class="row"><span class="k">Dual connection</span><span class="v" id="lk-dual">–</span></div>
+    <div class="row"><span class="k">Devices attached</span><span class="v" id="lk-count">–</span></div>
+    <div class="row"><span class="k">Hi-Res (LDAC)</span><span class="v" id="lk-ldac">–</span></div>
+    <div class="row"><span class="k">Firmware</span><span class="v" id="fw">–</span></div>
+    <div class="sep"></div>
+    <p class="hint" id="lk-devices">–</p>
+    <p class="hint">Read only — these are negotiated when the buds pair and connect
+      (LDAC in particular is chosen by the phone, not by this app).</p>
+  </section>
+</div>
+
+<script>
+  var state = null;
+  var busy = {};
+
+  function $(id) { return document.getElementById(id); }
+  function yes(v) { return v === true ? "On" : "Off"; }
+  function pct(v) { return (v === 0 || v == null) ? "–" : v + "%"; }
+
+  // Button id suffix -> the ANC mode it selects.
+  var MODE_FOR_SUFFIX = { off: "off", anc: "anc", trans: "transparency" };
+
+  // The gesture functions, in byte order.  0x04 and 0x05 are gaps in the official
+  // app's numbering, so they are absent rather than mapped to something plausible.
+  var GESTURE_FUNCTIONS = ["Off", "Play/pause", "Previous", "Next", "Ambient",
+                           "Volume up", "Volume down", "Camera"];
+  var GESTURE_BYTES = [0x00, 0x01, 0x02, 0x03, 0x06, 0x0b, 0x0c, 0x12];
+  var GESTURE_NAMES = ["Double tap", "Triple tap", "Tap and hold", "Single tap"];
+  // Firmware 1.0.18 does not report its gesture table in a form that can be read back,
+  // so a picker starts on this rather than on "Off", which would be a claim the device
+  // never made.  See docs/probe-findings.md.
+  var GESTURE_UNREAD = "";
+
+  function post(path, body) {
+    return fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json(); })
+      .then(function (r) { if (r.error) { flash(r.error); } poll(); return r; })
+      .catch(function () { flash("could not reach the app"); });
+  }
+
+  // ---- renderers for the probed-live features ------------------------------
+
+  function renderLimiter() {
+    var limiter = state.volume_limiter;
+    if (!limiter) { return; }
+    $("vol-on").textContent = limiter.enabled ? "On" : "Off";
+    $("vol-on").setAttribute("aria-pressed", limiter.enabled ? "true" : "false");
+    $("vol-db").textContent = limiter.db == null ? "–" : limiter.db + " dB";
+    var slider = $("vol-slider");
+    slider.disabled = false;
+    slider.value = limiter.db == null ? 80 : limiter.db;
+  }
+
+  function renderSleep() {
+    var sleep = state.sleep_mode;
+    if (!sleep) { return; }
+    $("sleep-on").textContent = sleep.enabled ? "On" : "Off";
+    $("sleep-on").setAttribute("aria-pressed", sleep.enabled ? "true" : "false");
+    $("sleep-sound").textContent = sleep.sound ? "On" : "Off";
+    $("sleep-sound").setAttribute("aria-pressed", sleep.sound ? "true" : "false");
+  }
+
+  function renderCycle() {
+    var cycle = state.ambient_cycle;
+    if (!cycle) { return; }
+    for (var m = 1; m <= 3; m++) {
+      var el = $("cyc-" + m);
+      if (!el) { return; }
+      el.setAttribute("aria-pressed", cycle.modes.indexOf(m) !== -1 ? "true" : "false");
+    }
+  }
+
+  function renderGestures() {
+    var settings = state.gesture_settings;
+    var host = $("ges-rows");
+    if (!host) { return; }
+    if (!host.childElementCount) { buildGestureRows(host); }
+    if (!settings || !settings.length) { return; }
+    // Fill each row from the frame, matched by side and gesture.
+    settings.forEach(function (entry) {
+      var side = entry[0], gesture = entry[1], fn = entry[2];
+      if (gesture > 3) { return; }
+      var sel = host.querySelector('select[data-side="' + side + '"][data-gesture="' + gesture + '"]');
+      if (sel) { sel.value = String(GESTURE_BYTES.indexOf(fn) >= 0 ? fn : 0); }
+    });
+  }
+
+  function buildGestureRows(host) {
+    for (var side = 0; side < 2; side++) {
+      GESTURE_NAMES.forEach(function (name, gesture) {
+        var row = document.createElement("div");
+        row.className = "picker";
+        row.innerHTML = '<span class="n">' + (side ? "R " : "L ") + name + "</span>";
+        var sel = document.createElement("select");
+        sel.setAttribute("data-side", side);
+        sel.setAttribute("data-gesture", gesture);
+        // The unread option comes first so it is what shows before anything is known.
+        var unread = document.createElement("option");
+        unread.value = GESTURE_UNREAD;
+        unread.textContent = "— not set —";
+        sel.appendChild(unread);
+        GESTURE_FUNCTIONS.forEach(function (label, i) {
+          var opt = document.createElement("option");
+          opt.value = String(GESTURE_BYTES[i]);
+          opt.textContent = label;
+          sel.appendChild(opt);
+        });
+        sel.onchange = function () {
+          // A select can be set back to its placeholder, which is not a command.
+          if (sel.value === GESTURE_UNREAD) { return; }
+          post("/api/gesture", { side: +sel.getAttribute("data-side"),
+                                 gesture: +sel.getAttribute("data-gesture"),
+                                 function: +sel.value });
+        };
+        row.appendChild(sel);
+        host.appendChild(row);
+      });
+    }
+  }
+
+  function renderLink() {
+    var dual = state.dual_connection;
+    if (dual) {
+      $("lk-dual").textContent = dual.enabled ? "On" : "Off";
+    }
+    $("lk-ldac").textContent = state.ldac == null ? "–" : (state.ldac ? "In use" : "Off");
+    var names = state.connected_devices.map(function (d) { return d.name; }).filter(Boolean);
+    $("lk-count").textContent = names.length || (dual ? dual.connected : "–");
+    $("lk-devices").textContent = names.length ? names.join(", ") : "none reported";
+    $("fw").textContent = state.firmware ? state.firmware.left + " / " + state.firmware.right : "–";
+  }
+
+  // Bass boost is the one setting that had a working write path but no control, so it
+  // was invisible: the page showed the state and offered no way to change it.
+  var BASS_BUTTONS = ["off", "1", "2", "3"];
+
+  function renderBass() {
+    var bass = state.bass_boost;
+    if (!bass) { return; }
+    BASS_BUTTONS.forEach(function (id) {
+      var level = id === "off" ? 0 : +id;
+      // Off is active only when boost is off; a level only when it is on and matches,
+      // so exactly one button reads as pressed at any time.
+      var active = level === 0 ? !bass.enabled : (bass.enabled && bass.level === level);
+      $("bass-" + id).setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    $("bass-now").textContent = bass.enabled ? "on, level " + bass.level : "off";
+  }
+
+  // ---- the main render ----------------------------------------------------
+
+  function render() {
+    if (!state) { return; }
+    var connected = state.state === "connected";
+    var model = state.model;
+
+    $("device").textContent = (model && model.name) || "Baseus";
+
+    var dot = $("dot"), text;
+    if (connected) { dot.className = "dot live"; text = "Connected"; }
+    else if (state.state === "connecting") { dot.className = "dot"; text = "Connecting…"; }
+    else { dot.className = "dot dead"; text = "Not connected"; }
+    if (connected && state.device_name) { text += " · " + state.device_name; }
+    $("statusText").textContent = text;
+
+    // Connection problem, only when we cannot do anything else.
+    var issue = $("issue");
+    if (!connected && state.issue) {
+      issue.hidden = false;
+      var extra = "";
+      if (state.issue.baseus_devices && state.issue.baseus_devices.length) {
+        extra = " (saw: " + state.issue.baseus_devices.join(", ") + ")";
+      }
+      issue.textContent = state.issue.detail + extra;
+    } else {
+      issue.hidden = true;
+    }
+
+    var cards = ["controls", "battery", "bass", "extras", "limiter", "sleep", "cycle",
+                 "gestures", "link"];
+    cards.forEach(function (id) { $(id).hidden = !connected; });
+    if (!connected) { return; }
+
+    // Noise control.  The button ids are off/anc/trans (see the markup above), so the
+    // mode names are mapped to ids explicitly -- a mismatch here makes render() throw
+    // a TypeError on a null element, which silently kills every command.
+    var mode = state.anc_mode || "off";
+    ["off", "anc", "trans"].forEach(function (suffix) {
+      var isActive = mode === MODE_FOR_SUFFIX[suffix];
+      $("btn-" + suffix).setAttribute("aria-pressed", isActive ? "true" : "false");
+    });
+    var showStrength = mode === "anc" && model.strength_modes.indexOf("anc") !== -1;
+    $("strength").hidden = !showStrength;
+    if (showStrength) {
+      var max = model.anc_levels || 5;
+      var host = $("levels");
+      if (host.childElementCount !== max) {
+        host.innerHTML = "";
+        for (var i = 1; i <= max; i++) {
+          var b = document.createElement("button");
+          b.textContent = i;
+          b.setAttribute("data-level", i);
+          b.onclick = function () { sendLevel(+this.getAttribute("data-level")); };
+          host.appendChild(b);
+        }
+      }
+      var level = state.anc_level || 1;
+      Array.prototype.forEach.call(host.children, function (b) {
+        b.setAttribute("aria-pressed", +b.getAttribute("data-level") === level ? "true" : "false");
+      });
+    }
+
+    // Battery: a zero reading means the bud is not reporting.
+    var left = state.battery ? state.battery.left_pct : 0;
+    var right = state.battery ? state.battery.right_pct : 0;
+    $("bl").textContent = pct(left);
+    $("br").textContent = pct(right);
+    $("bc").textContent = pct(state.case ? state.case.case_pct : 0);
+    $("bl").className = "v" + (left > 0 && left < 20 ? " low" : "");
+    $("br").className = "v" + (right > 0 && right < 20 ? " low" : "");
+
+    renderLimiter();
+    renderSleep();
+    renderCycle();
+    renderGestures();
+    renderBass();
+    renderLink();
+
+    $("x-game").textContent = state.game_mode == null ? "–" : yes(state.game_mode);
+    $("x-spatial").textContent = state.spatial_audio == null ? "–" : yes(state.spatial_audio);
+    $("x-wind").textContent = state.wind_reduction == null ? "–" : yes(state.wind_reduction);
+  }
+
+  // ---- commands -----------------------------------------------------------
+
+  function postAnc(body, tag) {
+    if (busy[tag]) { return; }
+    busy[tag] = true;
+    render();
+    fetch("/api/anc", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json(); })
+      .then(function (r) { if (r.error) { flash(r.error); } })
+      .catch(function () { flash("could not reach the app"); })
+      .then(function () { busy[tag] = false; poll(); });
+  }
+
+  function sendMode(mode) { postAnc({ mode: mode }, "mode"); }
+
+  function sendLevel(level) {
+    if (!state || !state.anc_mode) { return; }
+    postAnc({ mode: state.anc_mode, level: level }, "level");
+  }
+
+  var flashTimer = null;
+  function flash(message) {
+    var issue = $("issue");
+    issue.hidden = false;
+    issue.textContent = message;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(render, 2600);
+  }
+
+  function poll() {
+    fetch("/api/snapshot", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (s) { state = s; render(); })
+      .catch(function () { /* the app is starting; the next poll retries */ });
+  }
+
+  function sideToggle(el, ids) {
+    ids.forEach(function (id) {
+      var other = $(id);
+      other.setAttribute("aria-pressed", other === el ? "true" : "false");
+    });
+    renderCycle();
+  }
+
+  // ---- wiring --------------------------------------------------------------
+
+  ["off", "anc", "trans"].forEach(function (suffix) {
+    $("btn-" + suffix).onclick = function () {
+      sendMode(this.getAttribute("data-mode"));
+    };
+  });
+
+  // Bass boost: Off is a separate flag from the level, and the device is told to keep
+  // the current level when boosting is switched off (as the official app does), so the
+  // level survives being turned off and back on.
+  BASS_BUTTONS.forEach(function (id) {
+    var level = id === "off" ? 0 : +id;
+    $("bass-" + id).onclick = function () {
+      var bass = state.bass_boost || { level: 1 };
+      post("/api/bass", {
+        enabled: level > 0,
+        level: level > 0 ? level : bass.level
+      });
+    };
+  });
+
+  // Volume limiter: the ceiling is sent with the toggle so the device keeps it.
+  $("vol-on").onclick = function () {
+    var on = this.getAttribute("aria-pressed") !== "true";
+    post("/api/volume", { enabled: on, db: +$("vol-slider").value });
+  };
+  var volTimer = null;
+  $("vol-slider").oninput = function () { $("vol-db").textContent = this.value + " dB"; };
+  $("vol-slider").onchange = function () {
+    clearTimeout(volTimer);
+    volTimer = setTimeout(function () {
+      post("/api/volume", { enabled: $("vol-on").getAttribute("aria-pressed") === "true",
+                            db: +$("vol-slider").value });
+    }, 150);
+  };
+
+  $("sleep-on").onclick = function () {
+    var on = this.getAttribute("aria-pressed") !== "true";
+    post("/api/sleep", { enabled: on, sound: $("sleep-sound").getAttribute("aria-pressed") === "true" });
+  };
+  $("sleep-sound").onclick = function () {
+    var on = this.getAttribute("aria-pressed") !== "true";
+    post("/api/sleep", { enabled: $("sleep-on").getAttribute("aria-pressed") === "true", sound: on });
+  };
+
+  // Ambient cycle: which modes a gesture cycles through.
+  $("cyc-side").onclick = function () { sideToggle(this, ["cyc-side"]); };
+  ["cyc-1", "cyc-2", "cyc-3"].forEach(function (id) {
+    $(id).onclick = function () {
+      var m = +this.getAttribute("data-cycle");
+      var on = this.getAttribute("aria-pressed") !== "true";
+      var cycle = state.ambient_cycle || { modes: [] };
+      var modes = on ? cycle.modes.concat([m]) : cycle.modes.filter(function (x) { return x !== m; });
+      if (!modes.length) { modes = [m]; }
+      post("/api/ambient", { side: +$("cyc-side").getAttribute("data-side"), gesture: 0, modes: modes });
+    };
+  });
+
+  ["ges-side", "ges-side-r"].forEach(function (id) {
+    $(id).onclick = function () {
+      sideToggle(this, ["ges-side", "ges-side-r"]);
+      var side = +this.getAttribute("data-side");
+      var host = $("ges-rows");
+      Array.prototype.forEach.call(host.querySelectorAll(".picker"), function (row, i) {
+        row.style.opacity = (i >> 2) === side ? "1" : "0.35";
+      });
+    };
+  });
+
+  // A page that is hidden still fires its interval, so polling every second while the
+  // WebView is in the background burns battery to re-render an invisible UI.  Stop
+  // when hidden, and catch up the moment the app comes back.
+  var pollTimer = null;
+  function startPolling() {
+    if (pollTimer) { return; }
+    poll();
+    pollTimer = setInterval(poll, 1000);
+  }
+  function stopPolling() {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { stopPolling(); } else { startPolling(); }
+  });
+
+  startPolling();
+</script>
+</body>
+</html>
